@@ -230,6 +230,11 @@ def ensure_node_and_npm() -> None:
     run([node_package_command("npm"), "--version"])
 
 
+# TypeScript version provisioned for builds; keep aligned with
+# containers/debian12/container-build.sh.
+TYPESCRIPT_VERSION = "5.9.3"
+
+
 def ensure_typescript(version: str) -> Path:
     root = REPO_ROOT / ".ci-tools" / "typescript"
     tsc = node_bin_command(root, "tsc")
@@ -305,6 +310,9 @@ def prepare_plugin_assets(*, flutter_assets: bool = False) -> None:
     if _plugin_assets_prepared and (not flutter_assets or _flutter_plugin_assets_prepared):
         return
     prepare_python_command()
+    # Plugin sync prebuilds TypeScript sources with the repository-managed
+    # compiler; provision it before syncing, mirroring container-build.sh.
+    ensure_typescript(TYPESCRIPT_VERSION)
     run(
         [
             str(prepared_python_path()),
