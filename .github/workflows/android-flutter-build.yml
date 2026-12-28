@@ -167,6 +167,25 @@ jobs:
         with:
           path: tools/release/work/android-v8
           key: ${{ runner.os }}-${{ runner.arch }}-android-v8-${{ hashFiles('tools/build_scripts/prepare_android_v8.py', 'apps/flutter/native/operit-flutter-bridge/Cargo.lock') }}
+      - name: Install SDK CMake 3.22.1
+        shell: pwsh
+        run: |
+          $sdk = $env:ANDROID_HOME
+          if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }
+          if (-not $sdk) { throw "ANDROID_HOME is not set on the runner" }
+          $cmake = Join-Path $sdk "cmake\3.22.1\bin\cmake.exe"
+          if (Test-Path -LiteralPath $cmake) {
+            Write-Host "SDK CMake 3.22.1 already present: $cmake"
+            exit 0
+          }
+          $sdkmanager = Get-ChildItem -Path (Join-Path $sdk "cmdline-tools") -Recurse -Filter sdkmanager.bat | Select-Object -First 1
+          if (-not $sdkmanager) { throw "sdkmanager.bat not found under $sdk\cmdline-tools" }
+          $yes = ("y`r`n" * 20)
+          $yes | & $sdkmanager.FullName --sdk_root=$sdk --licenses > $null
+          $yes | & $sdkmanager.FullName --sdk_root=$sdk "cmake;3.22.1" > $null
+          if ($LASTEXITCODE -ne 0) { throw "sdkmanager failed to install cmake;3.22.1" }
+          if (-not (Test-Path -LiteralPath $cmake)) { throw "cmake.exe still missing at $cmake" }
+          Write-Host "Installed SDK CMake 3.22.1: $cmake"
 
       - name: Build and package Android app
         shell: pwsh
