@@ -33,10 +33,14 @@ jobs:
           curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor --yes -o /etc/apt/keyrings/llvm.gpg
           echo "deb [signed-by=/etc/apt/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list > /dev/null
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends llvm-21-dev libclang-21-dev lld-21
-          ls -l /usr/lib/llvm-21/lib/libclang* /usr/lib/llvm-21/bin/clang* || true
+          sudo apt-get install -y --no-install-recommends clang-21 llvm-21-dev libclang-21-dev lld-21
+          ls -l /usr/lib/llvm-21/lib/libclang.so /usr/lib/llvm-21/lib/libclang-21* | head -15 || true
           test -e /usr/lib/llvm-21/lib/libclang.so
           /usr/lib/llvm-21/bin/clang --version
+          resource_dir=$(/usr/lib/llvm-21/bin/clang -print-resource-dir)
+          echo "clang resource dir: ${resource_dir}"
+          test -f "${resource_dir}/include/stddef.h"
+          echo "RUSTY_V8_BINDGEN_RESOURCE_DIR=${resource_dir}" >> "${GITHUB_ENV}"
 
       - name: Install Rust 1.95.0 with armv7 target
         run: |

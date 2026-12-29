@@ -404,7 +404,12 @@ def find_libclang():
         match = (re.search(r"libclang\.so\.(\d+)", target.name)
                  or re.search(r"libclang-(\d+)(?:\.\d+)*\.so", target.name))
         if match and int(match.group(1)) >= 21:
-            return target.parent
+            # Return the candidate's own directory rather than the symlink
+            # target's: Debian dev packages leave only symlinks in llvm-NN/lib
+            # while the real .so lives in the multiarch dir, and rusty_v8's
+            # build.rs probes LIBCLANG_PATH.parent()/bin/clang for the clang
+            # resource dir, which only resolves inside llvm-NN.
+            return library.parent
     if sys.platform == "darwin" and libraries:
         return libraries[0].parent
     raise RuntimeError(
