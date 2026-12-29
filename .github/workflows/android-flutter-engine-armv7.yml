@@ -82,10 +82,12 @@ jobs:
           find . -name 'libflutter.so' -exec cp {} /tmp/pkg/ \;
           find . -name 'flutter_embedding_release.jar' -exec cp {} /tmp/pkg/ \;
           find . -path '*clang_x64*' -name 'gen_snapshot' -exec cp {} /tmp/pkg/ \;
+          find . -maxdepth 1 -name 'armeabi_v7a_release.jar' -exec cp {} /tmp/pkg/ \;
           cp args.gn /tmp/pkg/args.gn
           test -f /tmp/pkg/libflutter.so || { echo 'FATAL: libflutter.so missing from package'; exit 1; }
           test -f /tmp/pkg/gen_snapshot || { echo 'FATAL: gen_snapshot missing from package'; exit 1; }
           test -f /tmp/pkg/flutter_embedding_release.jar || { echo 'FATAL: embedding jar missing from package'; exit 1; }
+          test -f /tmp/pkg/armeabi_v7a_release.jar || { echo 'FATAL: armeabi_v7a_release.jar missing from package'; exit 1; }
           test -f icudtl.dat && cp icudtl.dat /tmp/pkg/ || true
           ls -la /tmp/pkg
           tar czf /tmp/flutter-engine-arm-release.tar.gz -C /tmp/pkg .
