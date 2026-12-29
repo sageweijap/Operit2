@@ -1,0 +1,95 @@
+name: Android Flutter Engine Build (armv7)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-flutter-engine-armv7
+  cancel-in-progress: false
+jobs:
+  engine-armv7:
+    name: Flutter engine arm (32-bit) release @42d3d75a
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      FLUTTER_REV: 42d3d75a56efe1a2e9902f52dc8006099c45d937
+    steps:
+      - name: Free disk space
+        run: |
+          set +e
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af
+          df -h /
+      - name: Install depot_tools
+        run: |
+          set -euo pipefail
+          git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git "$HOME/depot_tools"
+          echo "$HOME/depot_tools" >> "$GITHUB_PATH"
+      - name: Checkout flutter @42d3d75a (blobless)
+        run: |
+          set -euo pipefail
+          git config --global core.longpaths true
+          git config --global gc.auto 0
+          git clone --filter=blob:none --no-checkout https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          cd "$RUNNER_TEMP/flutter"
+          git checkout "$FLUTTER_REV"
+          cp engine/scripts/standard.gclient .gclient
+          cat .gclient
+      - name: gclient sync
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/flutter"
+          gclient sync -D --with_branch_heads=false --with_tags=false --jobs 8
+          ls engine/src
+      - name: gn (android arm release)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/flutter/engine/src"
+          if [ -d flutter/third_party/java/openjdk ]; then
+            export JAVA_HOME="$PWD/flutter/third_party/java/openjdk"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            "$JAVA_HOME/bin/java" -version || true
+          fi
+          python3 flutter/tools/gn --target-dir ci/android_release --runtime-mode release --android --android-cpu arm
+          cat out/ci/android_release/args.gn
+      - name: ninja (engine + gen_snapshot + embedding jars)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/flutter/engine/src"
+          ninja -C out/ci/android_release default clang_x64/gen_snapshot flutter/shell/platform/android:embedding_jars flutter/shell/platform/android:abi_jars
+      - name: Verify artifacts (ELF32 ARM)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/flutter/engine/src/out/ci/android_release"
+          find . -maxdepth 2 -name 'libflutter.so' -o -maxdepth 2 -name '*.jar' | head -20
+          SO=$(find . -name 'libflutter.so' | head -1)
+          test -n "$SO"
+          file "$SO"
+          readelf -h "$SO" | grep -E 'Class:|Machine:'
+          readelf -h "$SO" | grep -q 'ELF32'
+          readelf -h "$SO" | grep -qw 'ARM'
+          echo "VERIFIED: $SO is ELF32 ARM"
+          JAR=$(find . -name '*.jar' | head -5)
+          echo "jars found: ${JAR:-NONE}"
+          GS=$(find . -path '*clang_x64*' -name 'gen_snapshot' | head -1)
+          if [ -n "$GS" ]; then file "$GS"; else echo "WARN: gen_snapshot not found"; fi
+      - name: Package and upload artifact
+        if: always()
+        run: |
+          set +e
+          cd "$RUNNER_TEMP/flutter/engine/src/out/ci/android_release"
+          mkdir -p /tmp/pkg
+          find . -name 'libflutter.so' -exec cp {} /tmp/pkg/ \
+          find . -name 'flutter_embedding_release.jar' -exec cp {} /tmp/pkg/ \
+          find . -path '*clang_x64*' -name 'gen_snapshot' -exec cp {} /tmp/pkg/ \
+          cp args.gn /tmp/pkg/args.gn
+          test -f icudtl.dat && cp icudtl.dat /tmp/pkg/ || true
+          ls -la /tmp/pkg
+          tar czf /tmp/flutter-engine-arm-release.tar.gz -C /tmp/pkg .
+          ls -la /tmp/flutter-engine-arm-release.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flutter-engine-arm-release-42d3d75a
+          path: /tmp/flutter-engine-arm-release.tar.gz
+          retention-days: 14
+          if-no-files-found: warn
