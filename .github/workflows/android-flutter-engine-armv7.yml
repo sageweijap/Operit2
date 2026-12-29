@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/flutter"
-          gclient sync -D --with_branch_heads=false --with_tags=false --jobs 8
+          gclient sync -D --jobs 8
           ls engine/src
       - name: gn (android arm release)
         run: |
