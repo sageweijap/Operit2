@@ -289,6 +289,33 @@
       "url": "https://github.com/AAswordman/OperitNativePrebuilts/releases/download/chromium-v8-14.4.258.16-ohos-r1-eec8fa0abef9/chromium-v8-14.4.258.16-aarch64-linux-ohos-eec8fa0abef92cf0.tar.gz",
       "sha256": "85906429da1b006d125e10e192ddfcd97d9db0694d3cc3cb91689dd923f4f03c",
       "size": 31248025
+    },
+    "76d250816991fe9633c2c24647973c0dd9ad5563aa586b5aae79d0308ad2e751": {
+      "configuration": {
+        "recipe": 1,
+        "version": "152.2.0",
+        "target": "armv7-linux-androideabi",
+        "gn": {
+          "target_os": "android",
+          "target_cpu": "arm",
+          "v8_target_cpu": "arm",
+          "use_sysroot": true,
+          "treat_warnings_as_errors": false,
+          "android_ndk_api_level": 24,
+          "android_ndk_version": "28.2.13676358",
+          "v8_jitless": false,
+          "v8_enable_webassembly": true,
+          "v8_enable_sandbox": false,
+          "v8_enable_pointer_compression": false,
+          "cppgc_enable_caged_heap": false,
+          "v8_enable_temporal_support": false,
+          "use_custom_libcxx": true,
+          "android_static_analysis": "off"
+        }
+      },
+      "url": "https://github.com/sageweijap/Operit2/releases/download/rusty-v8-152.2.0-android-armv7-r1/rusty-v8-152.2.0-armv7-linux-androideabi-76d250816991fe96.tar.gz",
+      "sha256": "611657326db94c9dc2bced89288967de68643bee23083e9edfd78f7c39962029",
+      "size": 36066432
     }
   }
 }
