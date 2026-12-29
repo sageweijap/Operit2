@@ -28,7 +28,8 @@ configurations.configureEach {
     resolutionStrategy.eachDependency {
         if (requested.group == "io.flutter" &&
             (requested.name.startsWith("flutter_embedding_") ||
-                requested.name.startsWith("arm64_v8a_"))) {
+                requested.name.startsWith("arm64_v8a_") ||
+                requested.name.startsWith("armeabi_v7a_"))) {
             useVersion("1.0.0-42d3d75a-operit.25.7-d4ea06b21")
         }
     }
