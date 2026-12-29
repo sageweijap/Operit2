@@ -100,6 +100,24 @@ jobs:
           readelf -h "${checkdir}/${member}" | grep -qw 'ARM'
           echo "VERIFIED: librusty_v8.a carries ELF32 ARM objects"
 
+      - name: Package V8 armv7 bundle
+        run: |
+          set -euo pipefail
+          version=$(python3 -c "import tomllib; data=tomllib.load(open('apps/flutter/native/operit-flutter-bridge/Cargo.lock','rb')); print(sorted({p['version'] for p in data['package'] if p['name']=='v8'})[0])")
+          dir="tools/release/work/android-v8/${version}/armv7-linux-androideabi"
+          tar -czf "v8-armv7-bundle.tar.gz" -C "${dir}" librusty_v8.a src_binding.rs args.gn manifest.json
+          sha256sum "v8-armv7-bundle.tar.gz"
+          stat -c '%s %n' "v8-armv7-bundle.tar.gz"
+
+      - name: Upload V8 armv7 bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-v8-armv7-bundle
+          path: v8-armv7-bundle.tar.gz
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+
       - name: Upload evidence (manifest + args.gn)
         if: always()
         uses: actions/upload-artifact@v4
