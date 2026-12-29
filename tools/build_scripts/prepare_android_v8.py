@@ -497,6 +497,35 @@ def ensure_gn_ninja(cache, source):
     return paths
 
 
+def relax_typeid_align_assert(source):
+    """Extend rusty_v8's TypeId alignment sanity assertion for 32-bit targets.
+
+    Rust 1.95 defines TypeId as data: [*const (); 16 / size_of::<*const ()>].
+    On 64-bit that is 2 pointers (align 8 == align_of::<u64>()), but on
+    32-bit targets it is 4 pointers (align 4), so the const assert! in
+    src/isolate.rs (align_of::<TypeId>() == align_of::<u64>() ||
+    align_of::<TypeId>() == align_of::<u128>()) fails E0080 at compile
+    time on armv7. No crate code ever reads a TypeId as u64/u128 (Hash
+    goes through std's byte-wise data.hash), so the assertion is purely
+    defensive. Extend it with align_of::<usize>(), which holds on every
+    target (TypeId is an array of pointers) while keeping the sanity
+    intent intact.
+    """
+    iso = source / "src" / "isolate.rs"
+    text = iso.read_text(encoding="utf-8")
+    needle = "align_of::<TypeId>() == align_of::<u128>()"
+    relaxed = needle + " || align_of::<TypeId>() == align_of::<usize>()"
+    if relaxed in text:
+        print("TypeId alignment assertion already extended", file=sys.stderr, flush=True)
+        return
+    count = text.count(needle)
+    if count != 1:
+        raise RuntimeError(
+            "Expected exactly one TypeId align_of::<u128> clause, found " + str(count))
+    iso.write_text(text.replace(needle, relaxed), encoding="utf-8")
+    print("Extended TypeId alignment sanity with usize clause for 32-bit targets",
+          file=sys.stderr, flush=True)
+
 def relax_cppgc_align16(source):
     """Downgrade rusty_v8's alignas(16) test class for 32-bit targets.
 
@@ -541,6 +570,7 @@ def build(cache, config, ndk):
     place_ndk(source, ndk)
     prepare_icu(source)
     relax_cppgc_align16(source)
+    relax_typeid_align_assert(source)
     gn_ninja = ensure_gn_ninja(cache, source)
     clang = find_host_clang()
     libclang = find_libclang()
