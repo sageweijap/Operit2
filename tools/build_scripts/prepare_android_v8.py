@@ -41,9 +41,12 @@ CACHE_ROOT = REPO_ROOT / "tools/release/work/android-v8"
 IS_WINDOWS = sys.platform.startswith("win")
 HOST_TAG = {"win32": "windows-x86_64", "darwin": "darwin-x86_64"}.get(sys.platform, "linux-x86_64")
 # rusty_v8's build script maps only the x86_64 and aarch64 android targets to
-# GN cpus; armv7 would end up as "unknown".
+# GN cpus and leaves armv7 as "unknown"; build() compensates by re-injecting
+# the correct cpus via EXTRA_GN_ARGS, which the build script appends after
+# every argument it pushes itself (GN keeps the last value).
 TARGETS = {
     "aarch64-linux-android": "arm64",
+    "armv7-linux-androideabi": "arm",
     "x86_64-linux-android": "x64",
 }
 # Android permits JIT (iOS does not), so the optimizing tiers and WebAssembly
@@ -520,6 +523,12 @@ def build(cache, config, ndk):
                CARGO_TARGET_DIR=str((cache / "build").resolve()),
                GN=str(gn_ninja["gn"]), NINJA=str(gn_ninja["ninja"]),
                GN_ARGS=" ".join(f"{name}={json.dumps(value)}" for name, value in args.items()))
+    # rusty_v8's build script pushes v8_target_cpu/target_cpu = "unknown" for
+    # the armv7 android target; run_gn_gen appends EXTRA_GN_ARGS to the very
+    # end of `gn gen --args=`, and GN keeps the last value, so this restores
+    # the correct arm CPU without patching the vendored build script.
+    if config["target"] == "armv7-linux-androideabi":
+        env["EXTRA_GN_ARGS"] = 'v8_target_cpu="arm" target_cpu="arm"'
     # Bindgen derives the triple from Cargo's TARGET but gets no sysroot, so it
     # falls back to the host's glibc headers, whose default wordsize makes
     # uintptr_t 32-bit and breaks the V8 headers. Point it at the NDK sysroot

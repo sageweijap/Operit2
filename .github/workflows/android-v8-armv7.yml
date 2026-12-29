@@ -1,0 +1,103 @@
+name: Android V8 Source Build (armv7)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-v8-armv7
+  cancel-in-progress: false
+
+jobs:
+  v8-armv7:
+    name: V8 armv7-linux-androideabi (from source)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          set +e
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/lib/jvm
+          sudo docker image prune -af
+          df -h /
+
+      - name: Install LLVM 21 (libclang + lld)
+        run: |
+          set -euo pipefail
+          sudo install -d -m 0755 /etc/apt/keyrings
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo gpg --dearmor --yes -o /etc/apt/keyrings/llvm.gpg
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends llvm-21-dev libclang-21-dev lld-21
+
+      - name: Install Rust 1.95.0 with armv7 target
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.95.0 --profile minimal --target armv7-linux-androideabi
+          rustup default 1.95.0
+          rustc --version
+          rustup target list --installed
+
+      - name: Install Android NDK 28.2.13676358 (r28c)
+        run: |
+          set -euo pipefail
+          ndk_dir="${ANDROID_HOME}/ndk/28.2.13676358"
+          if [ ! -f "${ndk_dir}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" ]; then
+            echo "Downloading NDK r28c..."
+            curl -fsSL -o /tmp/ndk-r28c.zip https://dl.google.com/android/repository/android-ndk-r28c-linux.zip
+            unzip -q /tmp/ndk-r28c.zip -d /tmp/ndk-r28c
+            mkdir -p "${ANDROID_HOME}/ndk"
+            rm -rf "${ndk_dir}"
+            mv /tmp/ndk-r28c/android-ndk-r28c "${ndk_dir}"
+            rm -rf /tmp/ndk-r28c /tmp/ndk-r28c.zip
+          fi
+          echo "OPERIT_ANDROID_V8_NDK=${ndk_dir}" >> "${GITHUB_ENV}"
+
+      - name: Restore Android V8 cache
+        uses: actions/cache@v4
+        with:
+          path: tools/release/work/android-v8
+          key: ${{ runner.os }}-${{ runner.arch }}-android-v8-${{ hashFiles('tools/build_scripts/prepare_android_v8.py', 'apps/flutter/native/operit-flutter-bridge/Cargo.lock') }}
+
+      - name: Build V8 from source (armv7)
+        env:
+          PRINT_GN_ARGS: "1"
+        run: |
+          set -euo pipefail
+          python3 tools/build_scripts/prepare_android_v8.py \
+            --target armv7-linux-androideabi \
+            --env-file tools/release/work/android-v8-armv7.env \
+            --from-source
+
+      - name: Verify artifacts (ELF32 ARM)
+        run: |
+          set -euo pipefail
+          version=$(python3 -c "import tomllib; data=tomllib.load(open('apps/flutter/native/operit-flutter-bridge/Cargo.lock','rb')); print(sorted({p['version'] for p in data['package'] if p['name']=='v8'})[0])")
+          dir="tools/release/work/android-v8/${version}/armv7-linux-androideabi"
+          echo "artifact dir: ${dir}"
+          ls -la "${dir}"
+          echo "--- args.gn cpu entries ---"
+          grep -E '^(target_cpu|v8_target_cpu)' "${dir}/args.gn"
+          test -s "${dir}/src_binding.rs"
+          test -f "${dir}/manifest.json"
+          checkdir=$(mktemp -d)
+          member=$(ar t "${dir}/librusty_v8.a" | grep -m1 '\.o$')
+          echo "checking archive member: ${member}"
+          (cd "${checkdir}" && ar x "${GITHUB_WORKSPACE}/${dir}/librusty_v8.a" "${member}" && readelf -h "${member}" | grep -E 'Class:|Machine:')
+          readelf -h "${checkdir}/${member}" | grep -q 'ELF32'
+          readelf -h "${checkdir}/${member}" | grep -qw 'ARM'
+          echo "VERIFIED: librusty_v8.a carries ELF32 ARM objects"
+
+      - name: Upload evidence (manifest + args.gn)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-v8-armv7-evidence
+          path: tools/release/work/android-v8/*/armv7-linux-androideabi/manifest.json
+          retention-days: 14
+          if-no-files-found: warn
