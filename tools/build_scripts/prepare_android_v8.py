@@ -394,10 +394,17 @@ def find_libclang():
     libraries = []
     for directory in candidates:
         libraries += sorted(directory.glob(pattern))
+        # apt.llvm.org dev packages ship the versioned library as
+        # libclang-NN.so.NN.N with only an unversioned libclang.so symlink,
+        # which the legacy "libclang.so*" glob misses entirely; add distinct
+        # realpaths found in the same directory as extra candidates.
+        libraries += sorted({p.resolve() for p in directory.glob("libclang-*.so*")})
     for library in libraries:
-        match = re.search(r"libclang\.so\.(\d+)", library.name)
+        target = library.resolve() if library.is_symlink() else library
+        match = (re.search(r"libclang\.so\.(\d+)", target.name)
+                 or re.search(r"libclang-(\d+)(?:\.\d+)*\.so", target.name))
         if match and int(match.group(1)) >= 21:
-            return library.parent
+            return target.parent
     if sys.platform == "darwin" and libraries:
         return libraries[0].parent
     raise RuntimeError(

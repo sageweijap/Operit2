@@ -34,6 +34,9 @@ jobs:
           echo "deb [signed-by=/etc/apt/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list > /dev/null
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends llvm-21-dev libclang-21-dev lld-21
+          ls -l /usr/lib/llvm-21/lib/libclang* /usr/lib/llvm-21/bin/clang* || true
+          test -e /usr/lib/llvm-21/lib/libclang.so
+          /usr/lib/llvm-21/bin/clang --version
 
       - name: Install Rust 1.95.0 with armv7 target
         run: |
