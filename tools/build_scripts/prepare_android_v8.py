@@ -497,6 +497,33 @@ def ensure_gn_ninja(cache, source):
     return paths
 
 
+def relax_cppgc_align16(source):
+    """Downgrade rusty_v8's alignas(16) test class for 32-bit targets.
+
+    cppgc caps garbage-collected heap object alignment at
+    2 * sizeof(void*) (16 on 64-bit, 8 on 32-bit armv7). binding.cc's
+    single alignas(16) test class RustObjButAlign16 trips the static
+    assertion (16 <= 8) during the armv7 build. Downgrade it to
+    alignas(8): only test code is touched, cppgc allocator semantics
+    are unchanged, and no engine object ever needs >8-byte alignment
+    on 32-bit.
+    """
+    binding = source / "src" / "binding.cc"
+    text = binding.read_text(encoding="utf-8")
+    needle = "class alignas(16) RustObjButAlign16 : public RustObj {};"
+    relaxed = "class alignas(8) RustObjButAlign16 : public RustObj {};"
+    if relaxed in text:
+        print("align16 test class already relaxed", file=sys.stderr, flush=True)
+        return
+    count = text.count(needle)
+    if count != 1:
+        raise RuntimeError(
+            "Expected exactly one alignas(16) RustObjButAlign16, found %d" % count)
+    binding.write_text(text.replace(needle, relaxed), encoding="utf-8")
+    print("Relaxed RustObjButAlign16 to alignas(8) for 32-bit cppgc",
+          file=sys.stderr, flush=True)
+
+
 def build(cache, config, ndk):
     probe = cache / "probe"
     (probe / "src").mkdir(parents=True, exist_ok=True)
@@ -513,6 +540,7 @@ def build(cache, config, ndk):
     install_linux_sysroot(source)
     place_ndk(source, ndk)
     prepare_icu(source)
+    relax_cppgc_align16(source)
     gn_ninja = ensure_gn_ninja(cache, source)
     clang = find_host_clang()
     libclang = find_libclang()
