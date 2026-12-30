@@ -123,6 +123,8 @@ jobs:
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN_VERSION }}
           targets: aarch64-linux-android armv7-linux-androideabi
+          # bindgen needs rustfmt on Windows host; without it it emits unformatted code and boring-sys 5.6.1 ErrLib alias generation breaks (E0432, cf cloudflare/boring#640/#643)
+          components: rustfmt
 
       - name: Prepare Android bindgen libclang
         shell: pwsh
