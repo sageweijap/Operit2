@@ -23,6 +23,7 @@ plugins {
 // Resolve patched Android embeddings and arm64 engines from our Maven repository.
 repositories {
     maven { url = uri("https://aaswordman.github.io/flutter-ohos-engine-maven") }
+    maven { url = uri("https://raw.githubusercontent.com/sageweijap/Operit2/main/maven-arm32/") }
 }
 configurations.configureEach {
     resolutionStrategy.eachDependency {

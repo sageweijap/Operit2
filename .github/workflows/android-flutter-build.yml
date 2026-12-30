@@ -48,6 +48,7 @@ jobs:
       - name: Build Android terminal runtime
         run: |
           export ANDROID_NDK_HOME="$HOME/.cache/operit-android-runtime/android-ndk-r29-beta4"
+          export OPERIT_ANDROID_RUNTIME_ABIS="arm64-v8a armeabi-v7a"
           bash tools/runtime/android/build_android_tools_wsl.sh
           bash tools/runtime/android/build_alpine_rootfs_wsl.sh
 
@@ -62,6 +63,12 @@ jobs:
             apps/flutter/app/android/app/src/main/jniLibs/arm64-v8a/liboperit_proot.so
             apps/flutter/app/android/app/src/main/assets/android-runtime/arm64-v8a/rootfs.tar.gz.bin
             apps/flutter/app/android/app/src/main/assets/android-runtime/arm64-v8a/rootfs.tar.gz.bin.sha256
+            apps/flutter/app/android/app/src/main/jniLibs/armeabi-v7a/libbash.so
+            apps/flutter/app/android/app/src/main/jniLibs/armeabi-v7a/liboperit_busybox.so
+            apps/flutter/app/android/app/src/main/jniLibs/armeabi-v7a/liboperit_loader.so
+            apps/flutter/app/android/app/src/main/jniLibs/armeabi-v7a/liboperit_proot.so
+            apps/flutter/app/android/app/src/main/assets/android-runtime/armeabi-v7a/rootfs.tar.gz.bin
+            apps/flutter/app/android/app/src/main/assets/android-runtime/armeabi-v7a/rootfs.tar.gz.bin.sha256
           if-no-files-found: error
           retention-days: 1
 
@@ -115,7 +122,7 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_TOOLCHAIN_VERSION }}
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android armv7-linux-androideabi
 
       - name: Prepare Android bindgen libclang
         shell: pwsh
@@ -175,7 +182,7 @@ jobs:
           if ($version.Count -ne 1) {
             throw "apps/flutter/app/pubspec.yaml must contain exactly one release version line"
           }
-          python tools/build_scripts/build_flutter_android.py --build-name $version[0].Groups[1].Value --build-number $version[0].Groups[2].Value --enforce-lockfile
+          python tools/build_scripts/build_flutter_android.py --abi armeabi-v7a --build-name $version[0].Groups[1].Value --build-number $version[0].Groups[2].Value --enforce-lockfile
 
       - name: Build and package Android module
         shell: pwsh
@@ -185,7 +192,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: operit2-android-${{ github.sha }}
-          path: tools/release/dist/operit2-app-android-arm64-v8a-*.apk
+          path: tools/release/dist/operit2-app-android-armeabi-v7a-*.apk
           if-no-files-found: error
           retention-days: 14
 

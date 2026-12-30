@@ -29,6 +29,21 @@ from common import (
     write_properties,
 )
 
+# Maps Android ABIs to the Flutter target platforms they package.
+ABI_TARGET_PLATFORMS = {
+    "arm64-v8a": "android-arm64",
+    "armeabi-v7a": "android-arm",
+}
+DEFAULT_ABI = "arm64-v8a"
+
+
+# Resolves the Flutter target platform for the requested Android ABI.
+def resolve_target_platform(abi: str) -> str:
+    try:
+        return ABI_TARGET_PLATFORMS[abi]
+    except KeyError:
+        raise RuntimeError(f"Unsupported Android ABI: {abi}") from None
+
 
 # Configures Gradle signing and returns the certificate of the selected release key.
 def ensure_android_signing() -> str:
@@ -95,6 +110,12 @@ def parse_args() -> argparse.Namespace:
         help="Force an Impeller rendering backend in the packaged APK; default keeps engine autoselection",
     )
     parser.add_argument("--dist-dir", type=Path, default=DIST_DIR)
+    parser.add_argument(
+        "--abi",
+        choices=sorted(ABI_TARGET_PLATFORMS),
+        default=DEFAULT_ABI,
+        help="Android ABI to build and publish; default keeps the upstream arm64 release",
+    )
     add_app_build_options(parser)
     return parser.parse_args()
 
@@ -158,8 +179,8 @@ def verify_android_release_signatures(apk_path: Path, expected_signer: str) -> N
 
 
 # Publishes the APK with the shared full release version in its filename.
-def publish_android_apk(apk_path: Path, dist_dir: Path) -> Path:
-    destination = dist_dir / release_asset_name("app", "android", "arm64-v8a", "apk")
+def publish_android_apk(apk_path: Path, dist_dir: Path, abi: str) -> Path:
+    destination = dist_dir / release_asset_name("app", "android", abi, "apk")
     copy_required_file(apk_path, destination)
     print(f"Android APK: {destination}", flush=True)
     return destination
@@ -168,6 +189,7 @@ def publish_android_apk(apk_path: Path, dist_dir: Path) -> Path:
 # Builds and verifies the ABI-specific Android release before publishing it.
 def main() -> int:
     args = parse_args()
+    target_platform = resolve_target_platform(args.abi)
     apply_app_build_options(args)
     prepare_plugin_assets(flutter_assets=True)
     expected_signer = None if args.skip_signing else ensure_android_signing()
@@ -188,7 +210,7 @@ def main() -> int:
         "--release",
         "--split-per-abi",
         "--target-platform",
-        "android-arm64",
+        target_platform,
         "--android-project-arg=operitRuntime=app",
     ]
     command.extend(flutter_build_options(args))
@@ -204,12 +226,12 @@ def main() -> int:
     run(command, cwd=FLUTTER_APP_DIR, env=build_env)
 
     apk_dir = FLUTTER_APP_DIR / "build" / "app" / "outputs" / "flutter-apk"
-    apk_path = apk_dir / "app-arm64-v8a-release.apk"
-    verify_android_runtime_assets(apk_path, "arm64-v8a")
+    apk_path = apk_dir / f"app-{args.abi}-release.apk"
+    verify_android_runtime_assets(apk_path, args.abi)
     verify_apk(apk_path)
     if expected_signer is not None:
         verify_android_release_signatures(apk_path, expected_signer)
-    publish_android_apk(apk_path, args.dist_dir)
+    publish_android_apk(apk_path, args.dist_dir, args.abi)
     return 0
 
 

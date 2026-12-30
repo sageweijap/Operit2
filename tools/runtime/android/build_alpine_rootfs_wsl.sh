@@ -33,6 +33,7 @@ packages=(
 
 abis=(
     arm64-v8a
+    armeabi-v7a
 )
 
 alpine_arch_for_abi() {
