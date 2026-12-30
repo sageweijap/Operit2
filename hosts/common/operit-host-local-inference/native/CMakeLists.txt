@@ -54,6 +54,11 @@ set(GGML_AVX512 OFF CACHE BOOL "" FORCE)
 set(GGML_AVX2 OFF CACHE BOOL "" FORCE)
 set(GGML_FMA OFF CACHE BOOL "" FORCE)
 set(GGML_F16C OFF CACHE BOOL "" FORCE)
+# llama.cpp sgemm.cpp uses ARMv8.2 FP16 intrinsics under a plain __ARM_NEON
+# guard (upstream FIXME), which fails to compile for armeabi-v7a NEON builds.
+if(ANDROID AND ANDROID_ABI STREQUAL "armeabi-v7a")
+    set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+endif()
 FetchContent_Declare(llama URL https://codeload.github.com/ggml-org/llama.cpp/zip/refs/tags/v1.0.0
     URL_HASH SHA256=b8d90ec2be080e8834d05e4449793160d68d62518f614be4248d380f3b7c118b)
 FetchContent_MakeAvailable(llama)
