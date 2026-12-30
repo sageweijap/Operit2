@@ -94,6 +94,20 @@ def output(command):
     return run(command, capture_output=True, text=True).stdout.strip()
 
 
+def output_ok(command):
+    """Run a capture-only command and return its stdout, or None on failure.
+
+    Probes such as `cargo metadata` must never abort preparation through
+    run()s check=True: on a CI runner the probe itself can fail (e.g. a
+    network hiccup while updating the index), and the source-patch fallback
+    below simply stays inactive when the probe cannot locate the crate.
+    """
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip()
+
+
 def api_level():
     value = int(os.environ.get("OPERIT_ANDROID_V8_API_LEVEL", DEFAULT_API_LEVEL))
     if value < 23:
@@ -526,6 +540,36 @@ def relax_typeid_align_assert(source):
     print("Extended TypeId alignment sanity with usize clause for 32-bit targets",
           file=sys.stderr, flush=True)
 
+def prebuilt_crate_source(version, target, cache):
+    """Locate the v8 crate source cargo will compile against, without building it.
+
+    The prebuilt path only ships a linked librusty_v8.a, yet cargo still
+    compiles the v8 crate's Rust code (including src/isolate.rs) for the
+    Flutter bridge. On 32-bit ARM targets the crate's TypeId alignment
+    const assert fails, so the same relaxation applied in build() must run
+    here too, before Gradle invokes cargo. Returns None when the crate
+    source cannot be resolved (e.g. offline cargo metadata); the subsequent
+    compile then fails loudly instead of being silently patched elsewhere.
+    """
+    probe = cache / "source-probe"
+    (probe / "src").mkdir(parents=True, exist_ok=True)
+    (probe / "Cargo.toml").write_text(
+        '[package]\nname="operit-android-v8-source-probe"\nversion="0.0.0"\nedition="2021"\n'
+        '[lib]\ncrate-type=["staticlib"]\n[dependencies]\n'
+        f'v8="={version}"\n[workspace]\n')
+    (probe / "src/lib.rs").write_text("\n")
+    raw = output_ok(["cargo", "metadata", "--manifest-path", probe / "Cargo.toml",
+                     "--format-version", "1", "--filter-platform", target])
+    if raw is None:
+        print("cargo metadata probe failed; leaving crate sources untouched",
+              file=sys.stderr, flush=True)
+        return None
+    for package in json.loads(raw)["packages"]:
+        if package["name"] == "v8":
+            return Path(package["manifest_path"]).parent
+    return None
+
+
 def relax_cppgc_align16(source):
     """Downgrade rusty_v8's alignas(16) test class for 32-bit targets.
 
@@ -635,6 +679,10 @@ def prepare(target, env_file, cache_root=CACHE_ROOT, from_source=False):
                 install_prebuilt(directory, config, cache_valid)
         else:
             print(f"Using verified V8 cache: {directory}", file=sys.stderr, flush=True)
+        if not from_source:
+            source = prebuilt_crate_source(config["version"], target, cache)
+            if source is not None:
+                relax_typeid_align_assert(source)
         values = {"RUSTY_V8_ARCHIVE": str(directory / "librusty_v8.a"),
                   "RUSTY_V8_ARCHIVE_SHA256": digest(directory / "librusty_v8.a"),
                   "RUSTY_V8_SRC_BINDING_PATH": str(directory / "src_binding.rs")}
