@@ -102,7 +102,11 @@ def output_ok(command):
     network hiccup while updating the index), and the source-patch fallback
     below simply stays inactive when the probe cannot locate the crate.
     """
-    result = subprocess.run(command, capture_output=True, text=True)
+    # encoding='utf-8', errors='replace': Windows runners default to
+    # cp1252 for text=True, which crashes the reader thread on arbitrary
+    # bytes cargo may emit and turns stdout into None.
+    result = subprocess.run(command, capture_output=True, text=True,
+                            encoding='utf-8', errors='replace')
     if result.returncode != 0:
         return None
     return result.stdout.strip()
