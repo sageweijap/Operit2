@@ -601,6 +601,47 @@ def relax_cppgc_align16(source):
           file=sys.stderr, flush=True)
 
 
+def fix_script_compiler_source_32bit(source):
+    """Fix the armv7 layout of ScriptCompiler::Source (upstream rusty_v8#2053).
+
+    The Rust struct ends in `_compilation_details: [usize; 3]`, mirroring
+    C++ v8::ScriptCompiler::CompilationDetails (three int64_t slots, with a
+    static_assert on its 8-byte size and alignment in binding.cc). On 32-bit
+    targets usize shrinks those slots to 4 bytes, so the C++ constructor
+    invoked from Source::new writes 24 bytes into 12: a genuine stack buffer
+    overflow on every script compilation, which crashed armv7 Operit2
+    startups inside Evaluate(). usize == u64 on 64-bit targets, where the
+    fix is a literal no-op. The upstream one-line fix (rusty_v8#2053,
+    confirmed by maintainer bartlomieju on 2026-08-13) is still unmerged as
+    of crate 158.1.0, so Operit carries it locally until it ships in a
+    release.
+    """
+    compiler = source / "src" / "script_compiler.rs"
+    text = compiler.read_text(encoding="utf-8")
+    for line in text.splitlines():
+        if "_compilation_details" in line and "u64" in line:
+            print("ScriptCompiler::Source 32-bit layout already fixed",
+                  file=sys.stderr, flush=True)
+            return
+    field_pattern = (r"(?m)^(\s*)_compilation_details\s*:\s*"
+                     r"\[\s*usize\s*;\s*3\s*]\s*,?\s*$")
+    if len(re.findall(field_pattern, text)) != 1:
+        raise RuntimeError(
+            "Expected exactly one [usize; 3] _compilation_details field in "
+            + str(compiler))
+    match = re.search(field_pattern, text)
+    indent = match.group(1)
+    replacement = (
+        f"{indent}# Must be u64, not usize: on 32-bit targets usize would undersize\n"
+        f"{indent}# and under-align this struct, and the C++ constructor writes\n"
+        f"{indent}# past the end (upstream rusty_v8#2053).\n"
+        f"{indent}_compilation_details: [u64; 3],")
+    compiler.write_text(re.sub(field_pattern, replacement, text, count=1),
+                        encoding="utf-8")
+    print("Fixed ScriptCompiler::Source 32-bit layout ([usize; 3] -> [u64; 3])",
+          file=sys.stderr, flush=True)
+
+
 def build(cache, config, ndk):
     probe = cache / "probe"
     (probe / "src").mkdir(parents=True, exist_ok=True)
@@ -619,6 +660,7 @@ def build(cache, config, ndk):
     prepare_icu(source)
     relax_cppgc_align16(source)
     relax_typeid_align_assert(source)
+    fix_script_compiler_source_32bit(source)
     gn_ninja = ensure_gn_ninja(cache, source)
     clang = find_host_clang()
     libclang = find_libclang()
@@ -687,6 +729,7 @@ def prepare(target, env_file, cache_root=CACHE_ROOT, from_source=False):
             source = prebuilt_crate_source(config["version"], target, cache)
             if source is not None:
                 relax_typeid_align_assert(source)
+                fix_script_compiler_source_32bit(source)
         values = {"RUSTY_V8_ARCHIVE": str(directory / "librusty_v8.a"),
                   "RUSTY_V8_ARCHIVE_SHA256": digest(directory / "librusty_v8.a"),
                   "RUSTY_V8_SRC_BINDING_PATH": str(directory / "src_binding.rs")}
