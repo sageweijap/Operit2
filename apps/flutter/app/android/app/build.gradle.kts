@@ -517,8 +517,9 @@ androidComponents {
                 )
                 if (rustProfile == "release") {
                     cargoArguments.add("--release")
-                    // Cargo profiles are workspace-wide; scope symbol stripping to Android tasks.
-                    environment("CARGO_PROFILE_RELEASE_STRIP", "symbols")
+                    // Diagnostics (arm32 startup crash): keep symbols in
+                    // liboperit_flutter_bridge.so so tombstone PCs can be symbolized.
+                    // Re-add environment("CARGO_PROFILE_RELEASE_STRIP", "symbols") once fixed.
                 }
                 if (operitExternalRuntime) {
                     cargoArguments.addAll(listOf("--features", "android-module-app"))

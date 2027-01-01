@@ -110,21 +110,34 @@ pub(crate) fn start_core(
     )
 }
 
+/// Forwards startup breadcrumbs to the Android JNI diagnostic shim; a no-op on
+/// other platforms so embedded-Core targets without AndroidJni still compile.
+#[cfg(target_os = "android")]
+fn log_stage(stage: &'static str) {
+    crate::PlatformRuntimeAbi::AndroidJni::log_stage(stage);
+}
+#[cfg(not(target_os = "android"))]
+#[allow(dead_code)]
+fn log_stage(_stage: &'static str) {}
+
 /// Constructs the embedded Core on platforms without desktop gateway attachment.
 #[cfg(not(any(windows, target_os = "macos", all(target_os = "linux", not(target_env = "ohos")))))]
 pub(crate) fn start_core(
     startup: &BridgeStartup,
 ) -> Result<crate::OperitFlutterBridge, String> {
+    log_stage("1000 start-core:begin");
     let context = operit_runtime::services::OwnerViewHosts::installOwnerViewHosts(
         selected::create_host_context(startup)?,
     ).map_err(|error| error.to_string())?;
+    log_stage("1100 start-core:host-context-ready");
     let device = selected::startup_device_info(&context, &startup.metadata)?;
+    log_stage("1200 start-core:device-info-ready");
+    let core = operit_runtime::core::application::OperitApplication::OperitApplication::newWithContext(
+        context,
+    );
+    log_stage("1300 start-core:core-app-created");
     crate::OperitFlutterBridge::start(
-        operit_proxy_local::LocalCoreProxy::new(
-            operit_runtime::core::application::OperitApplication::OperitApplication::newWithContext(
-                context,
-            ),
-        ),
+        operit_proxy_local::LocalCoreProxy::new(core),
         device,
     )
 }

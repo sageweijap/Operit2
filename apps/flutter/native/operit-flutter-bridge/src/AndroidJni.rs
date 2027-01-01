@@ -11,6 +11,38 @@ use std::sync::Arc;
 #[path = "AndroidJniTaskScheduler.rs"]
 mod task_scheduler;
 
+/// Startup-stage breadcrumbs for logcat: a hard native crash inside `create`
+/// can then be localized to one stage even without symbolized frames.
+/// Declares `__android_log_print` directly (the NDK's liblog is always present)
+/// so this diagnostic shim adds no new dependencies.
+#[link(name = "log")]
+extern "C" {
+    fn __android_log_print(
+        priority: libc::c_int,
+        tag: *const libc::c_char,
+        format: *const libc::c_char,
+        ...
+    ) -> libc::c_int;
+}
+
+/// Writes one ASCII breadcrumb line to logcat under the OperitBridge tag.
+pub(crate) fn log_stage(stage: &'static str) {
+    const TAG: &[u8] = b"OperitBridge\0";
+    const FORMAT: &[u8] = b"%s\0";
+    let mut text = [0u8; 192];
+    let bytes = stage.as_bytes();
+    let length = bytes.len().min(text.len() - 1);
+    text[..length].copy_from_slice(&bytes[..length]);
+    unsafe {
+        __android_log_print(
+            4, // ANDROID_LOG_INFO
+            TAG.as_ptr().cast(),
+            FORMAT.as_ptr().cast(),
+            text.as_ptr().cast(),
+        );
+    }
+}
+
 /// Preserves provider flags on the borrowed descriptor without requiring Android 11's Os.fcntlInt.
 #[no_mangle]
 pub extern "system" fn Java_app_operit_AndroidDocumentFileSystem_addStatusFlags(
@@ -198,6 +230,7 @@ pub unsafe extern "system" fn Java_app_operit_OperitRuntimeNative_create(
     device_model: JString,
     host: JObject,
 ) -> jlong {
+    log_stage("0000 create:begin");
     let runtime_root = match env.get_string(&runtime_root) {
         Ok(value) => PathBuf::from(String::from(value)),
         Err(error) => {
@@ -234,6 +267,7 @@ pub unsafe extern "system" fn Java_app_operit_OperitRuntimeNative_create(
         set_last_create_error("Android startup device model must not be empty".to_string());
         return 0;
     }
+    log_stage("0100 create:params-ok");
     let java_vm = match env.get_java_vm() {
         Ok(value) => value,
         Err(error) => {
@@ -248,32 +282,39 @@ pub unsafe extern "system" fn Java_app_operit_OperitRuntimeNative_create(
             return 0;
         }
     };
+    log_stage("0200 create:globalref-ok");
     if let Err(error) =
         operit_host_android_native::setAndroidHostSecretStoreBridge(java_vm, host.clone())
     {
         set_last_create_error(error.to_string());
         return 0;
     }
+    log_stage("0300 create:secret-bridge-ok");
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         OperitFlutterBridge::new_with_storage_roots(runtime_root, workspace_root, archive_runtime_root, device_model)
     })) {
         Ok(Ok(bridge)) => {
+            log_stage("0500 create:bridge-ok");
             let installed = env
                 .get_java_vm()
                 .map_err(|error| error.to_string())
                 .and_then(|vm| install_work_presentation(vm, host));
             if let Err(error) = installed {
+                log_stage("0610 create:work-presentation-failed");
                 set_last_create_error(error);
                 return 0;
             }
+            log_stage("0600 create:work-presentation-ok");
             Arc::into_raw(Arc::new(bridge)) as jlong
         }
         Ok(Err(error)) => {
+            log_stage("0510 create:bridge-returned-error");
             operit_host_android_native::clearAndroidHostSecretStoreBridge();
             set_last_create_error(error);
             0
         }
         Err(payload) => {
+            log_stage("0520 create:bridge-panicked");
             operit_host_android_native::clearAndroidHostSecretStoreBridge();
             set_last_create_error(format!(
                 "FATAL_CORE_PANIC: {}",
