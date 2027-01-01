@@ -31,17 +31,6 @@ impl NativeEngine {
             if let Some(engine) = cached.borrow().upgrade() { return engine; }
             static INITIALIZE: Once = Once::new();
             INITIALIZE.call_once(|| {
-                // Diag(arm32): kill the Sparkplug (Baseline) tier. Tombstone_16 showed
-                // v8::Script::Run returning with callee-saved r4 zeroed by V8 generated
-                // code (ip at Builtins_BaselineLeaveFrame); Ignition-only keeps the
-                // engine otherwise intact. Must run before V8::initialize().
-                // Element 0 is ignored as the program name; an empty return means
-                // V8 consumed the flag.
-                let _unrecognized =
-                    v8::V8::set_flags_from_command_line(vec![
-                        "operit2".to_string(),
-                        "--no-sparkplug".to_string(),
-                    ]);
                 v8::V8::initialize_platform(v8::new_default_platform(0, false).make_shared());
                 v8::V8::initialize();
             });
