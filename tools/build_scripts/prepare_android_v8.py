@@ -632,9 +632,9 @@ def fix_script_compiler_source_32bit(source):
     match = re.search(field_pattern, text)
     indent = match.group(1)
     replacement = (
-        f"{indent}# Must be u64, not usize: on 32-bit targets usize would undersize\n"
-        f"{indent}# and under-align this struct, and the C++ constructor writes\n"
-        f"{indent}# past the end (upstream rusty_v8#2053).\n"
+        f"{indent}// Must be u64, not usize: on 32-bit targets usize would undersize\n"
+        f"{indent}// and under-align this struct, and the C++ constructor writes\n"
+        f"{indent}// past the end (upstream rusty_v8#2053).\n"
         f"{indent}_compilation_details: [u64; 3],")
     compiler.write_text(re.sub(field_pattern, replacement, text, count=1),
                         encoding="utf-8")
