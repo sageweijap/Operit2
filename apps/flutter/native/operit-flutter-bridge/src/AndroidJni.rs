@@ -38,7 +38,7 @@ pub(crate) fn log_stage(stage: &'static str) {
             4, // ANDROID_LOG_INFO
             TAG.as_ptr().cast(),
             FORMAT.as_ptr().cast(),
-            text.as_ptr().cast(),
+            text.as_ptr().cast::<libc::c_char>(),
         );
     }
 }
