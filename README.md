@@ -4,21 +4,6 @@
 <p align="center"><strong>Preview Release</strong> · <a href="docs/Operit2-Technical-Whitepaper.pdf">Read the technical whitepaper</a></p>
 <p align="center"><a href="https://x.com/OperitAI"><img src="https://img.shields.io/badge/X-%40OperitAI-black?logo=x" alt="X"></a> <a href="https://discord.gg/sWWErVxpD7"><img src="https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white" alt="Discord"></a></p>
 
-## ⬇️ 下載（ARM32 移植版 · Download）
-本 fork 提供專為 **32 位元（armeabi-v7a）裝置**建置的 Operit 2 Android 移植版。最新版本：**v2.0.0-rc.3-arm32-r1**（基底 upstream 2.0.0-rc.3，2027-01-01）。
-
-This fork provides an **armeabi-v7a (ARM32)** Android port of Operit 2 for 32-bit devices.
-
-| 檔案 / File | 大小 (bytes) | SHA-256 |
-|---|---|---|
-| [operit2-app-android-armeabi-v7a-2.0.0-rc.3.apk](https://github.com/sageweijap/Operit2/releases/download/v2.0.0-rc.3-arm32-r1/operit2-app-android-armeabi-v7a-2.0.0-rc.3.apk) | 222,935,158 | `60b79faa7b435d95422e208a86679a20255515e8b724146093c91e8b4c724f9d` |
-| [operit2-2.0.0-rc.3-arm32-source.zip](https://github.com/sageweijap/Operit2/releases/download/v2.0.0-rc.3-arm32-r1/operit2-2.0.0-rc.3-arm32-source.zip) | 141,928,776 | `b1e1049729356a1f88916c745b2af914e2836094787c923b583b98eaee024df9` |
-| [operit2-app-android-armeabi-v7a-2.0.0-rc.3.apk.sha256](https://github.com/sageweijap/Operit2/releases/download/v2.0.0-rc.3-arm32-r1/operit2-app-android-armeabi-v7a-2.0.0-rc.3.apk.sha256) | 113 | - |
-| [operit2-2.0.0-rc.3-arm32-source.zip.sha256](https://github.com/sageweijap/Operit2/releases/download/v2.0.0-rc.3-arm32-r1/operit2-2.0.0-rc.3-arm32-source.zip.sha256) | 102 | - |
-
-> 全部發佈資產：[Releases - sageweijap/Operit2](https://github.com/sageweijap/Operit2/releases)。SHA-256 為發佈時實測值，可用 `sha256sum -c` 驗證。
-
-
 <p align="center">
   <img src="docs/assets/operit-device-space-concept-v7-en.png" alt="Operit2 device space concept" width="100%">
 </p>
